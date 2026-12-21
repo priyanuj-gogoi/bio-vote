@@ -1,0 +1,19 @@
+name: bio_vote_protocol
+description: >
+  Shared cryptographic primitives, E2EE serial wire framing, R307 template
+  validation, and signed election result verification for Bio-Vote.
+version: 1.0.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  convert: ^3.1.2
+  cryptography: ^2.9.0
+  hashlib: ^2.4.4
+  meta: ^1.19.0
+
+dev_dependencies:
+  test: ^1.33.0

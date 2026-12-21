@@ -1,0 +1,10 @@
+# Dart
+.dart_tool/
+pubspec_overrides.yaml
+doc/api
+
+# Toit
+.packages/
+
+# Runtime data
+.data/

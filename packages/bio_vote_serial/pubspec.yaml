@@ -1,0 +1,20 @@
+name: bio_vote_serial
+description: >
+  Native host device serial transport (Win32 kernel32/advapi32 & POSIX termios
+  via dart:ffi), E2EE session client, and virtual ESP32-S3 device simulator.
+version: 1.0.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  bio_vote_protocol:
+    path: ../bio_vote_protocol
+  ffi: ^2.2.0
+  logging: ^1.3.0
+  meta: ^1.19.0
+
+dev_dependencies:
+  test: ^1.33.0

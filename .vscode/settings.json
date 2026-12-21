@@ -1,0 +1,6 @@
+{
+  "files.associations": {
+    "{package,pubspec}.lock": "yaml",
+  },
+  "livePreview.defaultPreviewPath": "/web/index.html"
+}

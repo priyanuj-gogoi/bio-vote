@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.10'
+
+      - name: Install dependencies
+        run: dart pub get
+
+      - name: Analyze
+        run: dart analyze
+
+      - name: Run server tests
+        run: dart test
+
+      - name: Run protocol tests
+        run: dart test packages/bio_vote_protocol
+
+      - name: Run serial tests
+        run: dart test packages/bio_vote_serial
+
+      - name: Run integration tests
+        run: dart test integration_test

@@ -1,0 +1,26 @@
+sdk: ^2.0.0
+prefixes:
+  font_x11_adobe: github.com/toitlang/pkg-font-x11-adobe-0
+  pixel_display: github.com/toitware/toit-pixel-display-2
+  ssd1306: github.com/toitware/toit-ssd1306-2
+packages:
+  github.com/toitlang/pkg-font-x11-adobe-0:
+    hash: f844400722165252148f087cdf189abab0a47f3d
+    url: github.com/toitlang/pkg-font-x11-adobe
+    version: 0.1.0
+  github.com/toitware/toit-pixel-display-2:
+    hash: 59a4be9f0e6aa2321c6a032da44776f59af364b5
+    prefixes:
+      png-tools: github.com/toitware/toit-png-tools-1
+    url: github.com/toitware/toit-pixel-display
+    version: 2.11.0
+  github.com/toitware/toit-png-tools-1:
+    hash: ee472ac9d4333a138206f9d3a817d3c5432d6f87
+    url: github.com/toitware/toit-png-tools
+    version: 1.0.0
+  github.com/toitware/toit-ssd1306-2:
+    hash: 444a71ef89a06674c7df5d24754663ec9aeae267
+    prefixes:
+      pixel_display: github.com/toitware/toit-pixel-display-2
+    url: github.com/toitware/toit-ssd1306
+    version: 2.1.0

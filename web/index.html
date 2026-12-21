@@ -1,0 +1,994 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bio-Vote · Election Console</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <section id="authGate" class="auth-gate" aria-label="Authentication">
+      <div class="auth-panel card">
+        <header class="auth-brand">
+          <h1>Bio-Vote</h1>
+        </header>
+
+        <section id="setupPanel" aria-labelledby="setupHeading" hidden>
+          <h2 id="setupHeading">Create Administrator</h2>
+          <form id="setupForm" class="field-stack">
+            <label id="setupTokenField" hidden>
+              Setup token
+              <input id="setupToken" type="password" autocomplete="off" placeholder="Paste one-time token">
+            </label>
+            <label>
+              Username
+              <input id="setupUsername" autocomplete="username" maxlength="32" placeholder="e.g. chiefadmin">
+            </label>
+            <label>
+              Password (12+ characters)
+              <input id="setupPassword" type="password" autocomplete="new-password">
+            </label>
+            <label>
+              Confirm password
+              <input id="setupPasswordConfirm" type="password" autocomplete="new-password">
+            </label>
+            <button id="btnBootstrap" type="submit" class="primary full">Create Administrator</button>
+          </form>
+        </section>
+
+        <section id="loginPanel" aria-labelledby="loginHeading" hidden>
+          <h2 id="loginHeading">Sign In</h2>
+          <form id="loginForm" class="field-stack">
+            <label>
+              Username
+              <input id="loginUsername" autocomplete="username" maxlength="32">
+            </label>
+            <label>
+              Password
+              <input id="loginPassword" type="password" autocomplete="current-password">
+            </label>
+            <button id="btnLogin" type="submit" class="primary full">Sign In</button>
+          </form>
+        </section>
+
+        <p id="authMsg" class="msg" role="status" aria-live="polite"></p>
+
+        <footer class="auth-server-bar">
+          <div class="auth-server-info">
+            <span id="serverStatusPill" class="pill off" role="status">Server: Checking…</span>
+            <span id="serverUrlLabel" class="muted"></span>
+          </div>
+          <div class="auth-server-actions">
+            <button id="btnRetryServer" type="button">Retry</button>
+            <button id="btnConfigServerAuth" type="button">Server URL</button>
+          </div>
+        </footer>
+      </div>
+    </section>
+
+    <div id="appShell" hidden>
+      <header class="top">
+        <div class="brand">
+          <h1>Bio-Vote</h1>
+        </div>
+        <div class="utility-group">
+          <span id="whoami" class="pill off">Not signed in</span>
+          <button id="btnConfigServerApp" type="button" title="Configure local Bio-Vote server URL">
+            Local Server
+          </button>
+          <button id="btnChangePassword" type="button">Password</button>
+          <button id="btnLogout" type="button">Sign Out</button>
+        </div>
+      </header>
+
+      <nav class="main-nav" aria-label="Main navigation">
+        <a href="#/dashboard" data-page-link="dashboard">Overview</a>
+        <a href="#/stations" data-page-link="stations">Stations &amp; Candidates</a>
+        <a href="#/voters" data-page-link="voters">Voter Enrolment</a>
+        <a href="#/device" data-page-link="device">Device &amp; Polling</a>
+        <a href="#/results" data-page-link="results">Results</a>
+        <a href="#/analytics" data-page-link="analytics">Analytics</a>
+        <a href="#/reports" data-page-link="reports">Reports</a>
+        <a href="#/logs" data-page-link="logs">Device Log</a>
+        <a href="#/audit" data-page-link="audit">Audit Trail</a>
+        <a href="#/staff" data-page-link="staff">Staff &amp; Roles</a>
+      </nav>
+
+      <section class="workspace-strip" aria-label="Workspace controls">
+        <div
+          class="toolbar-bar"
+          data-role-allow="super_admin,station_admin,voter_officer,election_officer"
+        >
+          <div class="status-group">
+            <span id="conn" class="pill off" role="status">Hardware: Offline</span>
+            <span id="e2eeBadge" class="pill off" role="status">Link: Offline</span>
+          </div>
+          <div class="serial-group">
+            <select id="serialPortSel" aria-label="Device serial port">
+              <option value="">Select port…</option>
+            </select>
+            <button id="btnRefreshPorts" type="button">Refresh</button>
+            <button id="btnConnect" type="button" class="primary">Connect</button>
+            <button id="btnPair" type="button" data-role-allow="super_admin,station_admin">Pair Device</button>
+          </div>
+        </div>
+
+        <div id="contextBar" class="toolbar-bar" hidden>
+          <div class="context-main">
+            <label for="stationSel" class="context-label">Station</label>
+            <select id="stationSel"></select>
+          </div>
+          <span id="stationInfo" class="muted">Select a station to begin.</span>
+        </div>
+      </section>
+
+      <div id="banner" class="banner" role="alert" aria-live="assertive" hidden></div>
+
+      <main>
+        <!-- Overview -->
+        <section class="page-view" data-page-view="dashboard" aria-labelledby="dashboardHeading" hidden>
+          <header class="page-heading">
+            <h2 id="dashboardHeading">Overview</h2>
+          </header>
+
+          <div id="dashboardStatusRow" class="kpi-grid"></div>
+
+          <section class="card" aria-labelledby="workflowHeading">
+            <header class="card-head">
+              <h3 id="workflowHeading">Workflow</h3>
+            </header>
+            <ol id="dashboardFlowList" class="flow-checklist"></ol>
+          </section>
+        </section>
+
+        <!-- Stations & Candidates -->
+        <section
+          class="page-view"
+          data-page-view="stations"
+          data-role-allow="super_admin,station_admin,candidate_officer"
+          aria-labelledby="stationsHeading"
+          hidden
+        >
+          <header class="page-heading">
+            <h2 id="stationsHeading">Stations &amp; Candidates</h2>
+            <div class="heading-actions">
+              <button
+                id="btnStartNewStationFlow"
+                type="button"
+                class="primary"
+                data-role-allow="super_admin,station_admin"
+              >
+                + New Station
+              </button>
+            </div>
+          </header>
+
+          <div
+            id="stationModeTabs"
+            class="segmented-bar"
+            role="tablist"
+            aria-label="Station sections"
+            data-role-allow="super_admin,station_admin,candidate_officer"
+          >
+            <button
+              type="button"
+              id="tabStationOverview"
+              class="seg-btn active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="stationOverviewPanel"
+              data-station-tab="overview"
+            >
+              Station Summary
+            </button>
+            <button
+              type="button"
+              id="tabStationCandidates"
+              class="seg-btn"
+              role="tab"
+              aria-selected="false"
+              aria-controls="stationCandidatesPanel"
+              tabindex="-1"
+              data-station-tab="candidates"
+              data-role-allow="super_admin,candidate_officer"
+            >
+              Ballot Setup
+            </button>
+            <button
+              type="button"
+              id="tabStationAccess"
+              class="seg-btn"
+              role="tab"
+              aria-selected="false"
+              aria-controls="stationAccessPanel"
+              tabindex="-1"
+              data-station-tab="access"
+              data-role-allow="super_admin,station_admin"
+            >
+              Access &amp; Reuse
+            </button>
+          </div>
+
+          <section
+            id="stationOverviewPanel"
+            class="card"
+            role="tabpanel"
+            aria-labelledby="tabStationOverview"
+            data-station-panel="overview"
+            data-role-allow="super_admin,station_admin"
+          >
+            <h3>Station Status</h3>
+            <div id="stationOverviewContent" class="summary-grid"></div>
+          </section>
+
+          <section
+            id="stationCreateFlow"
+            class="card"
+            aria-labelledby="createStationHeading"
+            data-role-allow="super_admin,station_admin"
+            hidden
+          >
+            <header class="card-head">
+              <h3 id="createStationHeading">Create Polling Station</h3>
+              <button id="btnCancelStationFlow" type="button">Cancel</button>
+            </header>
+
+            <ol class="stepper" aria-label="Station creation steps">
+              <li class="step-item active" data-sc-step-ind="1" aria-current="step">Identity</li>
+              <li class="step-item" data-sc-step-ind="2">Reuse Delay</li>
+            </ol>
+
+            <div data-sc-step="1" class="flow-stage">
+              <div class="row">
+                <label>
+                  Station ID (1–15 chars)
+                  <input id="newSid" maxlength="15" placeholder="e.g. ST01">
+                </label>
+                <label>
+                  Station Name
+                  <input id="newName" maxlength="80" placeholder="e.g. Government School, Ward 4">
+                </label>
+              </div>
+              <div class="flow-actions right">
+                <button id="btnStationStep1Next" type="button" class="primary">Next: Reuse Policy →</button>
+              </div>
+            </div>
+
+            <div data-sc-step="2" class="flow-stage" hidden>
+              <div class="row">
+                <label>
+                  Post-result lock duration (minutes)
+                  <input id="newStationDelay" type="number" min="1" max="10080" step="1" value="60">
+                </label>
+              </div>
+              <div class="flow-actions split">
+                <button id="btnStationStep2Back" type="button">← Back</button>
+                <button id="btnCreateStation" type="button" class="primary">Create Station</button>
+              </div>
+            </div>
+          </section>
+
+          <section
+            id="stationCandidatesPanel"
+            class="card"
+            role="tabpanel"
+            aria-labelledby="tabStationCandidates"
+            data-station-panel="candidates"
+            data-role-allow="super_admin,candidate_officer"
+            hidden
+          >
+            <h3>Ballot Candidates</h3>
+            <ol class="stepper" aria-label="Ballot setup steps">
+              <li class="step-item active" data-cand-step-ind="1" aria-current="step">Enter Choices</li>
+              <li class="step-item" data-cand-step-ind="2">Preview &amp; Save</li>
+            </ol>
+
+            <div data-cand-step="1" class="flow-stage">
+              <p class="muted">2–3 candidates (max 19 ASCII characters, no '|').</p>
+              <div class="row">
+                <label>Button 1 <input id="cand1" maxlength="19" placeholder="Required"></label>
+                <label>Button 2 <input id="cand2" maxlength="19" placeholder="Required"></label>
+                <label>Button 3 <input id="cand3" maxlength="19" placeholder="Optional"></label>
+              </div>
+              <div class="flow-actions right">
+                <button id="btnCandStep1Next" type="button" class="primary">Preview Layout →</button>
+              </div>
+            </div>
+
+            <div data-cand-step="2" class="flow-stage" hidden>
+              <div id="candPreviewBox" class="preview-box"></div>
+              <div class="flow-actions split">
+                <button id="btnCandStep2Back" type="button">← Back</button>
+                <button id="btnSaveCands" type="button" class="primary">Save Candidates</button>
+              </div>
+            </div>
+          </section>
+
+          <section
+            id="stationAccessPanel"
+            class="card"
+            role="tabpanel"
+            aria-labelledby="tabStationAccess"
+            data-station-panel="access"
+            data-role-allow="super_admin,station_admin"
+            hidden
+          >
+            <h3>Access &amp; Cycle Reuse</h3>
+            <div class="row">
+              <label>
+                Unlock waiting period (minutes)
+                <input id="reuseDelayMinutes" type="number" min="1" max="10080" step="1" value="60">
+              </label>
+              <button id="btnSaveReuseDelay" type="button">Update</button>
+              <span id="reuseDelayHelp" class="muted">Editable before loading.</span>
+            </div>
+            <div class="reuse-control">
+              <div>
+                <strong id="reuseStateTitle">Station state</strong>
+                <p id="reuseStateText" class="muted">Select a station to view lock state.</p>
+              </div>
+              <label class="switch" for="stationUnlockToggle" aria-label="Lock or unlock station editing">
+                <input id="stationUnlockToggle" type="checkbox" disabled>
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <div id="reuseHistory" class="history-list muted"></div>
+          </section>
+        </section>
+
+        <!-- Voter Enrolment -->
+        <section
+          class="page-view"
+          data-page-view="voters"
+          data-role-allow="super_admin,voter_officer"
+          aria-labelledby="votersHeading"
+          hidden
+        >
+          <header class="page-heading">
+            <h2 id="votersHeading">Voter Enrolment</h2>
+            <div class="heading-actions">
+              <button id="btnStartEnrollFlow" type="button" class="primary">+ Enrol Voter</button>
+            </div>
+          </header>
+
+          <section id="enrollFlowCard" class="card" aria-labelledby="enrollHeading" hidden>
+            <header class="card-head">
+              <h3 id="enrollHeading">New Voter Enrolment</h3>
+              <button id="btnCancelEnrollFlow" type="button">Close</button>
+            </header>
+
+            <ol class="stepper" aria-label="Voter enrolment steps">
+              <li class="step-item active" data-enroll-step-ind="1" aria-current="step">Readiness</li>
+              <li class="step-item" data-enroll-step-ind="2">Details</li>
+              <li class="step-item" data-enroll-step-ind="3">Fingerprint</li>
+            </ol>
+
+            <div data-enroll-step="1" class="flow-stage">
+              <div id="enrollChecklist" class="checklist-box"></div>
+              <div class="flow-actions right">
+                <button id="btnEnrollStep1Next" type="button" class="primary">Next: Details →</button>
+              </div>
+            </div>
+
+            <div data-enroll-step="2" class="flow-stage" hidden>
+              <div class="row">
+                <label>Full Name <input id="vName" maxlength="80" placeholder="Required"></label>
+                <label>Voter ID <input id="vId" maxlength="30" placeholder="e.g. EPIC001"></label>
+                <label>Date of Birth <input id="vDob" type="date"></label>
+                <label>
+                  Gender
+                  <select id="vGender">
+                    <option value="">Unspecified</option>
+                    <option>Female</option>
+                    <option>Male</option>
+                    <option>Other</option>
+                  </select>
+                </label>
+              </div>
+              <div class="flow-actions split">
+                <button id="btnEnrollStep2Back" type="button">← Back</button>
+                <button id="btnEnrollStep2Next" type="button" class="primary">Next: Scan →</button>
+              </div>
+            </div>
+
+            <div data-enroll-step="3" class="flow-stage" hidden>
+              <div class="scan-stage-box">
+                <p id="enrollConfirmSummary" class="muted"></p>
+                <ol class="scan-progress" aria-label="Fingerprint scan progress">
+                  <li class="scan-dot" data-scan-phase="1">1. Scan 1</li>
+                  <li class="scan-dot" data-scan-phase="2">2. Lift</li>
+                  <li class="scan-dot" data-scan-phase="3">3. Scan 2</li>
+                  <li class="scan-dot" data-scan-phase="4">4. Verify</li>
+                  <li class="scan-dot" data-scan-phase="5">5. Saved</li>
+                </ol>
+                <p id="enrollMsg" class="msg big" role="status" aria-live="polite">Ready to scan.</p>
+              </div>
+              <div class="flow-actions split">
+                <button id="btnEnrollStep3Back" type="button">← Edit Details</button>
+                <div class="heading-actions">
+                  <button id="btnEnroll" type="button" class="primary">Start Scan</button>
+                  <button id="btnEnrollAnother" type="button" class="primary" hidden>Enrol Another</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="registeredVotersHeading">
+            <header class="card-head">
+              <div>
+                <h3 id="registeredVotersHeading">Registered Voters</h3>
+                <span id="enrollCount" class="muted">0 enrolled</span>
+              </div>
+              <input id="voterSearch" type="search" placeholder="Filter by name or ID…" aria-label="Filter voters">
+            </header>
+            <div class="table-wrap">
+              <table class="tbl">
+                <caption class="sr-only">Registered voters for the selected station</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Ref</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Voter ID</th>
+                    <th scope="col">DOB</th>
+                    <th scope="col">Gender</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody id="votersBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- Device & Polling -->
+        <section
+          class="page-view"
+          data-page-view="device"
+          data-role-allow="super_admin,station_admin"
+          aria-labelledby="deviceHeading"
+          hidden
+        >
+          <header class="page-heading">
+            <h2 id="deviceHeading">Device &amp; Polling</h2>
+          </header>
+
+          <div class="segmented-bar" role="tablist" aria-label="Device sections">
+            <button
+              type="button"
+              id="tabDeviceWorkflow"
+              class="seg-btn active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="deviceWorkflowPanel"
+              data-device-tab="workflow"
+            >
+              Provisioning
+            </button>
+            <button
+              type="button"
+              id="tabDeviceRegistry"
+              class="seg-btn"
+              role="tab"
+              aria-selected="false"
+              aria-controls="deviceRegistryPanel"
+              tabindex="-1"
+              data-device-tab="registry"
+            >
+              Paired Devices
+            </button>
+          </div>
+
+          <section
+            id="deviceWorkflowPanel"
+            class="card"
+            role="tabpanel"
+            aria-labelledby="tabDeviceWorkflow"
+            data-device-panel="workflow"
+          >
+            <ol class="stepper" aria-label="Device provisioning steps">
+              <li>
+                <button type="button" class="step-item active" data-dev-step-ind="1" aria-current="step">
+                  Hardware Link
+                </button>
+              </li>
+              <li>
+                <button type="button" class="step-item" data-dev-step-ind="2">Load Station</button>
+              </li>
+              <li>
+                <button type="button" class="step-item" data-dev-step-ind="3">Verify Speed</button>
+              </li>
+              <li>
+                <button type="button" class="step-item" data-dev-step-ind="4">Start Polling</button>
+              </li>
+            </ol>
+
+            <div data-dev-step="1" class="flow-stage">
+              <h3>Hardware Link</h3>
+              <div id="devStep1Summary" class="checklist-box"></div>
+              <div class="flow-actions right">
+                <button id="btnDevStep1Next" type="button" class="primary">Next: Load Station →</button>
+              </div>
+            </div>
+
+            <div data-dev-step="2" class="flow-stage" hidden>
+              <h3>Load Station</h3>
+              <div id="devLoadChecklist" class="checklist-box"></div>
+              <p id="loadMsg" class="msg" role="status" aria-live="polite"></p>
+              <div class="flow-actions split">
+                <button type="button" data-dev-nav="1">← Back</button>
+                <div class="heading-actions">
+                  <button id="btnLoad" type="button" class="primary">Load to Device</button>
+                  <button id="btnDevStep2Next" type="button">Next: Speed Check →</button>
+                </div>
+              </div>
+            </div>
+
+            <div data-dev-step="3" class="flow-stage" hidden>
+              <h3>Recognition Check</h3>
+              <p id="benchMsg" class="msg" role="status" aria-live="polite"></p>
+              <div class="flow-actions split">
+                <button type="button" data-dev-nav="2">← Back</button>
+                <div class="heading-actions">
+                  <button id="btnBench" type="button">Test Recognition</button>
+                  <button id="btnDevStep3Next" type="button" class="primary">Next: Start Polling →</button>
+                </div>
+              </div>
+            </div>
+
+            <div data-dev-step="4" class="flow-stage" hidden>
+              <h3>Open Polling</h3>
+              <label class="chk">
+                <input type="checkbox" id="chkStart">
+                <span>Confirm station is ready; voting locks admin commands until closed.</span>
+              </label>
+              <div class="flow-actions split">
+                <button type="button" data-dev-nav="3">← Back</button>
+                <button id="btnStart" type="button" class="danger" disabled>Start Voting</button>
+              </div>
+            </div>
+          </section>
+
+          <section
+            id="deviceRegistryPanel"
+            class="card"
+            role="tabpanel"
+            aria-labelledby="tabDeviceRegistry"
+            data-device-panel="registry"
+            hidden
+          >
+            <header class="card-head">
+              <h3>Paired Devices</h3>
+              <div class="heading-actions">
+                <button id="btnRefreshDevices" type="button">Refresh</button>
+                <button id="btnWipe" type="button" class="danger">Wipe Device</button>
+              </div>
+            </header>
+            <div class="table-wrap">
+              <table class="tbl">
+                <caption class="sr-only">Trusted paired voting devices</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Device ID</th>
+                    <th scope="col">Paired At</th>
+                    <th scope="col">Paired By</th>
+                    <th scope="col">Last Port</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"><span class="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody id="pairedDevicesBody">
+                  <tr><td colspan="6" class="muted">No devices loaded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- Results -->
+        <section
+          class="page-view"
+          data-page-view="results"
+          data-role-allow="super_admin,station_admin,election_officer,auditor"
+          aria-labelledby="resultsHeading"
+          hidden
+        >
+          <header class="page-heading">
+            <h2 id="resultsHeading">Results</h2>
+          </header>
+
+          <section class="card" data-role-allow="super_admin,station_admin,election_officer">
+            <ol class="stepper" aria-label="Result collection steps">
+              <li class="step-item active" data-res-step-ind="1" aria-current="step">Readiness</li>
+              <li class="step-item" data-res-step-ind="2">Close &amp; Collect</li>
+              <li class="step-item" data-res-step-ind="3">Official Tally</li>
+            </ol>
+
+            <div data-res-step="1" class="flow-stage">
+              <div id="resultChecklist" class="checklist-box"></div>
+              <div class="flow-actions right">
+                <button id="btnResStep1Next" type="button" class="primary">Next: Collect →</button>
+              </div>
+            </div>
+
+            <div data-res-step="2" class="flow-stage" hidden>
+              <p class="muted">Seals polling on the attached device and retrieves the signed tally.</p>
+              <div class="flow-actions split">
+                <button id="btnResStep2Back" type="button">← Back</button>
+                <button id="btnResult" type="button" class="primary">Close &amp; Fetch Result</button>
+              </div>
+            </div>
+
+            <div data-res-step="3" class="flow-stage" hidden>
+              <div id="resultBox" class="result"></div>
+              <div class="flow-actions right">
+                <button id="btnResReset" type="button">Check Another Station</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" data-role-allow="auditor">
+            <h3>Station Result</h3>
+            <div id="auditorResultBox" class="result">
+              <span class="muted">Select a station to view its result.</span>
+            </div>
+          </section>
+        </section>
+
+        <!-- Analytics -->
+        <section
+          class="page-view"
+          data-page-view="analytics"
+          data-role-allow="super_admin,election_officer,auditor"
+          aria-labelledby="analyticsHeading"
+          hidden
+        >
+          <header class="page-heading">
+            <div>
+              <h2 id="analyticsHeading">Analytics</h2>
+              <span id="analyticsUpdated" class="muted"></span>
+            </div>
+            <div class="heading-actions">
+              <select id="analyticsStationFilter" aria-label="Filter by station">
+                <option value="all">All stations</option>
+              </select>
+              <button id="btnRefreshAnalytics" type="button" class="primary">Refresh</button>
+            </div>
+          </header>
+
+          <section class="kpi-grid" id="analyticsKpis" aria-label="Key metrics" aria-live="polite"></section>
+
+          <div class="analytics-grid">
+            <section class="card">
+              <h3>Voted vs Not Voted</h3>
+              <div id="turnoutPie" class="donut-wrap"><p class="muted">No verified results yet.</p></div>
+            </section>
+            <section class="card">
+              <h3>Registered Voters by Station</h3>
+              <div id="registeredByStation" class="bar-chart"></div>
+            </section>
+            <section class="card">
+              <h3>Turnout by Completed Station</h3>
+              <div id="stationVotingProgress" class="stack-chart"></div>
+            </section>
+            <section class="card">
+              <h3>Candidate-Wise Votes</h3>
+              <div id="candidateVoteChart" class="bar-chart"></div>
+            </section>
+          </div>
+
+          <section class="card">
+            <h3>Station Breakdown</h3>
+            <div class="table-wrap">
+              <table class="tbl">
+                <caption class="sr-only">Analytics breakdown by polling station</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Station</th>
+                    <th scope="col">Registered</th>
+                    <th scope="col">Voted</th>
+                    <th scope="col">Not Voted</th>
+                    <th scope="col">Turnout</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="analyticsStationsBody">
+                  <tr><td colspan="6" class="muted">No analytics loaded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- Reports -->
+        <section
+          class="page-view"
+          data-page-view="reports"
+          data-role-allow="super_admin,election_officer,auditor"
+          aria-labelledby="reportsHeading"
+          hidden
+        >
+          <header class="page-heading">
+            <h2 id="reportsHeading">Reports</h2>
+            <div class="heading-actions no-print">
+              <button id="btnRefreshReport" type="button">Refresh</button>
+              <button id="btnExportCsv" type="button" class="primary">Export CSV</button>
+              <button id="btnPrintReport" type="button">Print / PDF</button>
+            </div>
+          </header>
+
+          <article class="report-content">
+            <header class="report-header">
+              <h3>Bio-Vote · Election Summary</h3>
+              <p id="reportGeneratedAt" class="muted"></p>
+            </header>
+            <div id="reportSummary" class="report-summary"></div>
+            <section class="card">
+              <h3>Station Summary</h3>
+              <div class="table-wrap">
+                <table class="tbl">
+                  <caption class="sr-only">Election report station summary</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Station</th>
+                      <th scope="col">Registered</th>
+                      <th scope="col">Voted</th>
+                      <th scope="col">Not Voted</th>
+                      <th scope="col">Turnout</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reportStationsBody">
+                    <tr><td colspan="6" class="muted">Load report data.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="card">
+              <h3>Candidate Votes</h3>
+              <div class="table-wrap">
+                <table class="tbl">
+                  <caption class="sr-only">Verified votes by candidate</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Candidate</th>
+                      <th scope="col">Verified Votes</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reportCandidatesBody">
+                    <tr><td colspan="2" class="muted">Load report data.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </article>
+        </section>
+
+        <!-- Device Log -->
+        <section
+          class="page-view"
+          data-page-view="logs"
+          data-role-allow="super_admin,station_admin,voter_officer,candidate_officer,election_officer"
+          aria-labelledby="logsHeading"
+          hidden
+        >
+          <header class="page-heading">
+            <h2 id="logsHeading">Device Log</h2>
+          </header>
+
+          <div class="segmented-bar" role="tablist" aria-label="Device log views">
+            <button
+              type="button"
+              id="tabLogLive"
+              class="seg-btn active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="logLivePanel"
+              data-log-tab="live"
+            >
+              Live Activity
+            </button>
+            <button
+              type="button"
+              id="tabLogHistory"
+              class="seg-btn"
+              role="tab"
+              aria-selected="false"
+              aria-controls="logHistoryPanel"
+              tabindex="-1"
+              data-log-tab="history"
+            >
+              Saved History
+            </button>
+          </div>
+
+          <section
+            id="logLivePanel"
+            class="card"
+            role="tabpanel"
+            aria-labelledby="tabLogLive"
+            data-log-panel="live"
+          >
+            <header class="card-head">
+              <h3>Live Activity</h3>
+              <button id="btnClearLog" type="button">Clear</button>
+            </header>
+            <pre id="log" aria-live="polite"></pre>
+          </section>
+
+          <section
+            id="logHistoryPanel"
+            class="card"
+            role="tabpanel"
+            aria-labelledby="tabLogHistory"
+            data-log-panel="history"
+            hidden
+          >
+            <header class="card-head">
+              <div>
+                <h3>Saved History</h3>
+                <span id="deviceLogsMsg" class="muted"></span>
+              </div>
+              <button id="btnRefreshDeviceLogs" type="button" class="primary">Refresh</button>
+            </header>
+            <div class="table-wrap">
+              <table class="tbl">
+                <caption class="sr-only">Saved device log entries</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Date &amp; Time</th>
+                    <th scope="col">Station</th>
+                    <th scope="col">Account</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Message</th>
+                  </tr>
+                </thead>
+                <tbody id="deviceLogsBody">
+                  <tr><td colspan="5" class="muted">No saved device logs loaded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- Audit Trail -->
+        <section
+          class="page-view"
+          data-page-view="audit"
+          data-role-allow="super_admin,auditor"
+          aria-labelledby="auditHeading"
+          hidden
+        >
+          <header class="page-heading">
+            <h2 id="auditHeading">Audit Trail</h2>
+            <div class="heading-actions">
+              <button id="btnRefreshAudit" type="button">Refresh</button>
+              <button id="btnVerifyAudit" type="button" class="primary">Verify Integrity</button>
+            </div>
+          </header>
+
+          <section class="card">
+            <p id="auditMsg" class="msg" role="status" aria-live="polite"></p>
+            <div class="table-wrap">
+              <table class="tbl">
+                <caption class="sr-only">System audit trail</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Time (UTC)</th>
+                    <th scope="col">Actor</th>
+                    <th scope="col">Event</th>
+                    <th scope="col">Details</th>
+                    <th scope="col">Digest</th>
+                  </tr>
+                </thead>
+                <tbody id="auditBody">
+                  <tr><td colspan="5" class="muted">No audit records loaded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- Staff & Roles -->
+        <section
+          class="page-view"
+          data-page-view="staff"
+          data-role-allow="super_admin"
+          aria-labelledby="staffHeading"
+          hidden
+        >
+          <header class="page-heading">
+            <h2 id="staffHeading">Staff &amp; Roles</h2>
+            <div class="heading-actions">
+              <button id="btnStartStaffFlow" type="button" class="primary">+ Add Staff</button>
+            </div>
+          </header>
+
+          <section id="staffCreateFlow" class="card" aria-labelledby="createStaffHeading" hidden>
+            <header class="card-head">
+              <h3 id="createStaffHeading">Create Staff Account</h3>
+              <button id="btnCancelStaffFlow" type="button">Cancel</button>
+            </header>
+
+            <ol class="stepper" aria-label="Staff creation steps">
+              <li class="step-item active" data-staff-step-ind="1" aria-current="step">Credentials</li>
+              <li class="step-item" data-staff-step-ind="2">Role</li>
+            </ol>
+
+            <div data-staff-step="1" class="flow-stage">
+              <div class="row">
+                <label>
+                  Username
+                  <input id="newStaffUsername" maxlength="32" autocomplete="off" placeholder="3–32 chars">
+                </label>
+                <label>
+                  Temporary Password (12+ chars)
+                  <input id="newStaffPassword" type="password" autocomplete="new-password">
+                </label>
+              </div>
+              <div class="flow-actions right">
+                <button id="btnStaffStep1Next" type="button" class="primary">Next: Role →</button>
+              </div>
+            </div>
+
+            <div data-staff-step="2" class="flow-stage" hidden>
+              <div class="row">
+                <label>
+                  Authority Role
+                  <select id="newStaffRole">
+                    <option value="station_admin">Station Administrator</option>
+                    <option value="voter_officer">Voter Registration Officer</option>
+                    <option value="candidate_officer">Candidate Management Officer</option>
+                    <option value="election_officer">Election Officer</option>
+                    <option value="auditor">Read-only Auditor</option>
+                    <option value="super_admin">Super Administrator</option>
+                  </select>
+                </label>
+              </div>
+              <div id="roleScopePreview" class="checklist-box"></div>
+              <div class="flow-actions split">
+                <button id="btnStaffStep2Back" type="button">← Back</button>
+                <button id="btnCreateStaff" type="button" class="primary">Create Account</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3>Accounts</h3>
+            <div class="table-wrap">
+              <table class="tbl">
+                <caption class="sr-only">Staff accounts and assigned roles</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Username</th>
+                    <th scope="col">Authority</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="staffUsersBody">
+                  <tr><td colspan="4" class="muted">Loading accounts…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <!-- Modal Dialog -->
+    <dialog id="appDialog" class="modal-dialog" aria-labelledby="dialogTitle">
+      <form id="dialogForm" method="dialog" class="modal-body">
+        <h3 id="dialogTitle">Confirm</h3>
+        <p id="dialogDesc" class="muted"></p>
+        <div id="dialogFields" class="field-stack"></div>
+        <p id="dialogErr" class="msg err" role="alert"></p>
+        <div class="flow-actions right">
+          <button id="dialogCancel" type="button">Cancel</button>
+          <button id="dialogConfirm" type="submit" class="primary">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

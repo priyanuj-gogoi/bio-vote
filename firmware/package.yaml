@@ -1,0 +1,14 @@
+name: bio_vote_firmware
+description: Firmware for an ESP32-S3 fingerprint-based electronic voting machine.
+environment:
+  sdk: ^2.0.0
+dependencies:
+  font_x11_adobe:
+    url: github.com/toitlang/pkg-font-x11-adobe
+    version: ^0.1.0
+  pixel_display:
+    url: github.com/toitware/toit-pixel-display
+    version: ^2.11.0
+  ssd1306:
+    url: github.com/toitware/toit-ssd1306
+    version: ^2.1.0
